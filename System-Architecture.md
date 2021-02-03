@@ -18,7 +18,7 @@ Ray tracing is a rendering technique for generating an image by tracing the path
 
 What does tracing the path of light mean? Why we need that?
 
-To answer these, we have to understand the difficulty of simulating a real camera.
+To answer these, we have to understand what's the mechanism of a real camera and the difficulty of simulating it.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/a-real-camera.png]]
 
@@ -46,11 +46,11 @@ In summary, we implement a class `Camera` which applies ray tracing to simulate 
 
 ### Ray tracing in (virtual) Camera
 
-Before presenting the following description, we should have the mapping of component between a real camera and a virtual camera.
+Before digging deeper, we should have the mapping of component between a real camera and a virtual camera.
 
-A real camera needs image sensors onto which the scene is projected and recorded, in computer graphics a virtual camera have a view window on which it draw the scene.
+A real camera needs image sensors onto which the scene is projected and recorded, in computer graphics a virtual camera have a view window on which it draw the scene. 
 
-The difference is that while in a real cameras the image sensors is placed *behind* the aperture, in a virtual cameras the view window is in *front* of the aperture (we can think of it's outside the camera). (we'll talk about the reason for the difference later) So the color of each point on image sensors is caused by light rays that pass through the aperture and reach the image sensors, while in computer graphics each pixel of the final image is caused by simulated light rays that hit the view window on its path outward the object.
+The difference is that while in a real cameras the image sensors is placed *behind* the aperture, in a virtual cameras the view window is in *front* of the aperture (we can think of it's outside the camera) due to the role of a virtual camera is to **cast** rays. So the color of each point on image sensors is caused by light rays that pass through the aperture and reach the image sensors, while in computer graphics each pixel of the final image is caused by simulated light rays that hit the view window on its path outward the object.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/comparison-bt-real-n-virtual-camera.png]]
 
@@ -62,7 +62,7 @@ The involved steps are:
 
 1. Determine the position of the virtual camera, the looking direction and size of view window
 2. Erect a plane based on the parameters in Step 1 between objects in scene and the virtual camera. This is a view window through which to pass the rays
-3. Construct rays from the camera to the pixel on view window
+3. Construct rays from the camera to the pixel on the view window
 4. Determine which object each ray intersects and compute the color for that intersection point (reflection and refraction involve)
 
 ### Antialiasing
@@ -91,7 +91,7 @@ When a real camera takes a picture, there are usually no jaggies along edges bec
        pixel_colors[i] += ray.generateRayColor(world, m_max_depth);
    }
    ```
-   - The use of `getRandomDouble01()` is for generating arbitrary points in the pixel
+   - The use of `getRandomDouble01()` is for generating arbitrary points inside the pixel
 
 The effect of antialiasing:
 
@@ -101,17 +101,31 @@ The effect of antialiasing:
 
 ### Defocus blur
 
-Before talking about defocus blur, let's review some physics. A converging lens converges the light into a single point. And the curvature affects the position of the point at where light rays converge.
+Before talking about defocus blur, let's review some physics, the effect of
+
+- The curvature of the lens
+- The size of the aperture
+
+A converging lens converges the light into a single point. And the curvature affects the position of the point at where light rays converge.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/different-curvature-lens-illustration.png]]
 
-Here introduces another terminology - focus distance. It's the distance between the projection point and the plane where everything is in perfect focus.
+Here introduces another terminology - focus distance. It's the distance between the projection point and the plane (where the focus point is) where everything is in perfect focus.
 
-The effect of defocus blur (depth of field, in photography) happens in a real camera because it needs a big hole to gather light rather than a pinhole. The aperture is a hole to control how big the lens is effectively. Following is the illustration of how size of aperture affects the blurriness:
+The blurriness happens when a source of light is not at the focus distance which causes the light rays converge at the position behind/in front of the focus point:
+
+[[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/blurriness-illustration.png]]
+
+As you can see, it converges behind the focus point so that the light rays affect an area instead of a single point (pixel) of image sensors and the blurriness stems from this behavior.
+
+Besides the curvature of the lens, the size of the aperture also affects the blurriness:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/effect-of-aperture-size.png]]
 
-As illustrated above, a light ray of a single point which is not at focus distance affects **an area** instead of a single point (pixel) of image sensors. And that causes blurriness. The smaller the aperture is, the smaller the area is. So, defocus blur (depth of field) is an effect of combination of aperture and curvature of lens.
+The smaller the aperture is, the smaller the affected area is. So, the effect of defocus blur (depth of field, in photography) is an effect of combination of
+
+- The curvature of the lens
+- The size of the aperture
 
 Focus distance at the bigger sphere with bigger aperture:
 
@@ -127,19 +141,15 @@ Focus distance at the smaller sphere with bigger aperture:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/blur-6-5.png]]
 
-To achieve the same effect of defocus blur (depth of field), we simulate the functionalities of curvature of lens and aperture. For the curvature of lens, we can just specify the focus distance which has the same effect of determining the curvature of lens. The reason why we can do this is because of the thin lens approximation and the way we render image (rendering images outside the camera).
+---
 
-Thin lens approximation tells us that the thickness of a thin lens allows rays to refract but does not allow properties such as dispersion and aberrations. So, the normal situation where the object and the image are located at the opposite sides of lens is illustrated below:
+To achieve the same effect of defocus blur (depth of field) in the program, we simulate the functionalities of the aperture and the curvature of the lens.
 
-[[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/lens-approximation.png]]
+#### Aperture
 
-Thin lens equation is $\frac{1}{d_{0}} + \frac{1}{d_{1}} = \frac{1}{f}$. Since we render images outside the camera, we can start rays from the lens. In this way, there's no $d_{0}$ anymore. The $d_{1}$ would be equal to `f` according to the equation. That means we place our view window at the focal point as the focus plane:
+The aperture is the key factor to have the blurriness. By increasing the size of aperture, we can get the light rays from the other places which blur the pixel.
 
-[[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/camera-focus-plane.png]]
-
-- The focus distance is determined in the constructor of class `Camera`
-
-For the aperture, we add a new member in class `Camera` - `m_lens_radius`. When a `Camera` object emits a ray, the radius will be used to generate an arbitrary point around the origin of camera. In this way, we can simulate the effect of taking in more light rays when radius (aperture) is larger, as the following illustration shows:
+To control the size of aperture, we add a new member in class `Camera` - `m_lens_radius`. When a `Camera` object emits a ray, the radius will be used to generate an arbitrary point around the origin of camera. In this way, we can simulate the effect of taking in more light rays when radius (aperture) is larger, as the following picture illustrates:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/effect-of-aperture-in-real-virtual-camera.png]]
 
@@ -169,6 +179,38 @@ For the aperture, we add a new member in class `Camera` - `m_lens_radius`. When 
     }
     ```
 
+---
+
+#### Curvature of the lens
+
+This determines the distance between the center of the virtual camera and the plane where everything is in perfect focus. Instead of simulating a real lens, in computer graphics, we take advantage of the thin lens approximation and the way we render images - sending rays outward from a single point.
+
+Thin lens approximation is an approximation that help us to simulate the real lens without the need of complicated calculations. It has a few rules and one of them, the most important one, is that "any ray that pass through the center of the lens will not change its direction". And since the virtual camera send rays outward from a single point, we can first illustrate the image formation with a real camera which aperture shrinks into a tiny hole:
+
+[[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/image-formation-in-pinhole-camera.png]]
+
+Here, we have our camera focus on the plane at the distance `fd` and the image plane is formed at the plane at the distance `f`. Then we want to transform this into the same structure of the virtual camera, which can be achieved by applying similar triangles:
+
+[[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/image-formation-in-pinhole-camera-with-similar-triangles.png]]
+
+Now you can see that we don't have to care about the situation inside of the camera (left side of the lens). By placing the virtual image plane outside the camera (right side of the lens) using similar triangles, we have the same structure as the virtual camera.
+
+Next, we have to achieve the effect of the curvature of the lens with the help of the aperture. If we want the plane at the distance `fd` is the place where everything is in perfect focus, we need to place the virtual image plane at there.
+
+When the virtual image plane is at the focus plane (the plane where everything is in perfect focus), the rays generated by the arbitrary points around the origin of the camera will have less chance to encounter the different object. And that means the pixel for some part of the focused object won't be blurred by the color of the different object.
+
+[[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/image-plane-at-focus-plane.png]]
+
+As you can see, rays from different point will still encounter the adjacent part of the object. And that's what focus is.
+
+If we DON'T place the image plane at the focus plane:
+
+[[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/image-plane-not-at-focus-plane.png]]
+
+The green color at the leg will be blended with the orange color at the head. And that causes the blurriness.
+
+In summary, the distance where we place the virtual image plane do play the role of the curvature of the lens - determine that the objects at the specific distance will be in perfect focus.
+
 ## Reference
 
 - https://raytracing.github.io/books/RayTracingInOneWeekend.html
@@ -183,3 +225,5 @@ For the aperture, we add a new member in class `Camera` - `m_lens_radius`. When 
     - Great series of videos talking about ray tracing in computer graphics
 - https://physicssoup.wordpress.com/2012/05/18/why-does-a-small-aperture-increase-depth-of-field/
     - Great explanation of depth of field (in physics)
+- https://www.cs.ubc.ca/~lsigal/teaching08/LS07_Cameras_Part1.pdf
+    - Great illustration of combination of thin lens approximation and the pinhole camera
