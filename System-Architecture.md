@@ -1,56 +1,60 @@
 # System Architecture
 
-> This page describes the system architecture and some background or detailed information of code.
+> This page details the system architecture, physics/optics background knowledge, and several parts of code.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/system-architecture.png]]
 
 A-simple-ray-tracer is basically built on top of 3 different core modules - `Hittable` (base class of object), `Material`, and `Camera`.
 
-How is the image rendered? Let's go through each module of the system architecture in the top-down manner.
+How is the image rendered? Let's go through each module of the ray tracer in the top-down manner.
 
 ## Camera
 
 ### What is ray tracing?
 
-To know why we need a virtual camera to render an image and how it works, we need to have a basic grasp of [ray tracing](https://www.wikiwand.com/en/Ray_tracing_(graphics)).
+In the real world, we use a camera to take a photo; while in the virtual world, we use a virtual camera to take a photo **virtually**. (I will use "render an image" henceforth for short and more precise since the word "render" holds the flavor of calculation.)
+
+To know why we need a virtual camera to render an image and how a virtual camera works, we first need to have a basic grasp of [ray tracing](https://www.wikiwand.com/en/Ray_tracing_(graphics)).
 
 Ray tracing is a rendering technique for generating an image by tracing the path of light and simulating the effects of its encounters with virtual objects (e.g., reflection, refraction).
 
 What does tracing the path of light mean? Why we need that?
 
-To answer these, we have to understand what's the mechanism of a real camera and the difficulty of simulating it.
+To answer these, we have to understand the mechanism of a real camera and the difficulty of simulating that mechanism.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/a-real-camera.png]]
 
-A real camera contains:
+A real camera consists of:
 
 - An aperture which controls how many rays can pass into the camera
 - A lens which bends the coming rays so that they can focus on the image sensors
-- Image sensors which takes in rays for image rendering
+- Image sensors which take in rays for image rendering
 
-So, if we want to simulate a real camera which takes in light rays and generate an image, we have to simulate the process of light -> objects -> camera -> image.
+So, if we want to simulate a real camera which takes in light rays and render an image, we have to simulate the process "light → objects → camera → image".
 
-There's a BIG issue here: there are infinite rays coming from the light source. We won't be able to follow all of them to render an image.
+There's a **BIG** issue here: there are infinite rays emitted from the light source. We won't be able to follow all of the rays to render an image.
 
 And actually, we don't need to.
 
-Although there're infinite rays emitted from the light source, most of them will NEVER reach the camera (dotted line):
+Although there're infinite rays emitted from the light source, most of the rays will **NEVER** reach the camera (as dotted lines show):
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/a-real-camera-with-light-rays.png]]
 
-For the rays that never reach the camera, the effort tracing them is wasted. We can only trace rays that are *guaranteed* to reach the camera. The neat trick to do so is looking at the process *backwards*. We trace rays backwards, starting from the camera and passing through the lens and the aperture on its way out into the scene (outside the camera). The two rays, traced from light and traced from camera will be identical, except for the direction.
+For the rays that never reach the camera, the effort of tracing them is wasted. We can only trace rays that are *guaranteed* to reach the camera. The neat trick to do so is looking at the process *backwards*.
+
+We trace rays backwards, starting from the camera and passing through the lens and the aperture on its way out into the scene (outside the camera). The two rays, traced from light and traced from camera will be identical, except for the direction.
 
 > More detailed explanation can be found at [here](http://wwwx.cs.unc.edu/~rademach/xroads-RT/RTarticle.html).
 
-In summary, we implement a class `Camera` which applies ray tracing to simulate a real camera, but in a reverse direction.
+In summary, we implement a class `Camera` which applies ray tracing to simulate a real camera, but in a reverse manner.
 
 ### Ray tracing in (virtual) Camera
 
-Before digging deeper, we should have the mapping of component between a real camera and a virtual camera.
+Before digging deeper, we should have the mapping of components between a real camera and a virtual camera.
 
-A real camera needs image sensors onto which the scene is projected and recorded, in computer graphics a virtual camera have a view window on which it draw the scene. 
+A real camera needs image sensors onto which the scene is projected and recorded, while in computer graphics, a virtual camera has a view window on which it draw the scene. 
 
-The difference is that while in a real cameras the image sensors is placed *behind* the aperture, in a virtual cameras the view window is in *front* of the aperture (we can think of it's outside the camera) due to the role of a virtual camera is to **cast** rays. So the color of each point on image sensors is caused by light rays that pass through the aperture and reach the image sensors, while in computer graphics each pixel of the final image is caused by simulated light rays that hit the view window on its path outward the object.
+The difference is that, in a real camera, the image sensors are placed *behind* the aperture, while in a virtual camera, the view window is placed in *front* of the aperture (we can think of it's outside the camera) due to the role of a virtual camera is to **cast** rays. So the color of each point on image sensors is caused by light rays that pass through the aperture and reach the image sensors, while in computer graphics each pixel of the final image is caused by simulated light rays that hit the view window on its path outward the object.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/comparison-bt-real-n-virtual-camera.png]]
 
@@ -60,14 +64,14 @@ Now we know that class `Camera` is the core of a ray tracer since it's responsib
 
 The involved steps are:
 
-1. Determine the position of the virtual camera, the looking direction and size of view window
-2. Erect a plane based on the parameters in Step 1 between objects in scene and the virtual camera. This is a view window through which to pass the rays
+1. Determine the position of the virtual camera, the looking direction, and the size of the view window
+2. Erect a plane based on the parameters in Step 1 between objects in scene and the virtual camera. This is the view window through which the rays pass
 3. Construct rays from the camera to the pixel on the view window
 4. Determine which object each ray intersects and compute the color for that intersection point (reflection and refraction involve)
 
 ### Antialiasing
 
-When a real camera takes a picture, there are usually no jaggies along edges because the edge pixels are a blend of some foreground and some background. To remove jaggies, we average a bunch of samples inside each pixel.
+When a real camera takes a photo, there are usually no jaggies along edges because the edge pixels are a blend of some foreground and some background. To remove jaggies, we average a bunch of samples inside each pixel.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/samples-in-pixel.png]]
 
@@ -116,7 +120,7 @@ The blurriness happens when a source of light is not at the focus distance which
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/blurriness-illustration.png]]
 
-As you can see, it converges behind the focus point so that the light rays affect an area instead of a single point (pixel) of image sensors and the blurriness stems from this behavior.
+As you can see, the light ray converges behind the focus point and consequently affects an area instead of a single point (pixel) of image sensors. The blurriness stems from this behavior.
 
 Besides the curvature of the lens, the size of the aperture also affects the blurriness:
 
@@ -147,9 +151,9 @@ To achieve the same effect of defocus blur (depth of field) in the program, we s
 
 #### Aperture
 
-The aperture is the key factor to have the blurriness. By increasing the size of aperture, we can get the light rays from the other places which blur the pixel.
+The aperture is the key factor to have the blurriness. By increasing the size of aperture, we can get more light rays from the other places which blur the pixel.
 
-To control the size of aperture, we add a new member in class `Camera` - `m_lens_radius`. When a `Camera` object emits a ray, the radius will be used to generate an arbitrary point around the origin of camera. In this way, we can simulate the effect of taking in more light rays when radius (aperture) is larger, as the following picture illustrates:
+To control the size of aperture, we add a new member in class `Camera` - `m_lens_radius`. When a `Camera` object emits a ray, the radius will be used to generate an arbitrary point around the origin of camera. In this way, we can simulate the effect of taking in more light rays when the radius (aperture) is larger, as the following picture illustrates:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/effect-of-aperture-in-real-virtual-camera.png]]
 
@@ -201,9 +205,9 @@ When the virtual image plane is at the focus plane (the plane where everything i
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/image-plane-at-focus-plane.png]]
 
-As you can see, rays from different point will still encounter the adjacent part of the object. And that's what focus is.
+As you can see, rays from different point will still encounter the adjacent part of the object. And that's what the focus is.
 
-If we DON'T place the image plane at the focus plane:
+If we DO NOT place the image plane at the focus plane:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/image-plane-not-at-focus-plane.png]]
 
