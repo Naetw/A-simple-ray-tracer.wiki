@@ -4,7 +4,11 @@
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/system-architecture.png]]
 
-A-simple-ray-tracer is basically built on top of 3 different core modules - `Hittable` (base class of object), `Material`, and `Camera`.
+A-simple-ray-tracer is basically built on top of three different core modules:
+
+- `Hittable` (base class of object)
+- `Material`
+- `Camera`
 
 How is the image rendered? Let's go through each module of the ray tracer in the top-down manner.
 
@@ -14,69 +18,70 @@ How is the image rendered? Let's go through each module of the ray tracer in the
 
 In the real world, we use a camera to take a photo; while in the virtual world, we use a virtual camera to take a photo **virtually**. (use "render an image" henceforth for short and more precise since the word "render" holds the flavor of calculation.)
 
-To know why we need a virtual camera to render an image and how a virtual camera works, we first need to have a basic grasp of [ray tracing](https://www.wikiwand.com/en/Ray_tracing_(graphics)).
+To know why we need a virtual camera to render an image and how a virtual camera works, we first need to grasp basic [ray tracing](https://www.wikiwand.com/en/Ray_tracing_(graphics)).
 
 Ray tracing is a rendering technique for generating an image by tracing the path of light and simulating the effects of its encounters with virtual objects (e.g., reflection, refraction).
 
-What does tracing the path of light mean? Why we need that?
-
-To answer these, we have to understand the mechanism of a real camera and the difficulty of simulating that mechanism.
+Let's first see the mechanism of a real camera to appreciate the technique of the ray tracing.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/a-real-camera.png]]
 
 A real camera consists of:
 
-- An aperture which controls how many rays can pass into the camera
-- A lens which bends the coming rays so that they can focus on the image sensors
-- Image sensors which take in rays for image rendering
+- An aperture, which controls how many light rays can pass into the camera.
+- A lens, which bends the coming light rays to make them focus on the image sensors.
+- Image sensors, which take in light rays for image rendering.
 
-So, if we want to simulate a real camera which takes in light rays and render an image, we have to simulate the process "light → objects → camera → image".
+Implementation of a virtual camera is actually a simulation of the process that a real camera goes through when it takes a photo. That process is "light → objects → camera → image". However, a **BIG** issue needs to be addressed before we jump into writing the code. That is, the light source emits infinite rays that are impossible to follow all of them.
 
-You may find a **BIG** issue here: The light source emits infinite rays. We won't be able to follow all of the rays to render an image.
-
-And actually, we don't need to.
-
-Most of the rays will **NEVER** reach the camera (as dotted lines show):
+In fact, we don't have to follow all of the light rays since most of the rays will **NEVER** reach the camera (as dotted lines show in below):
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/a-real-camera-with-light-rays.png]]
 
-For the rays that never reach the camera, the effort of tracing them is wasted. We can only trace rays that are *guaranteed* to reach the camera. The neat trick to do so is looking at the process *backwards*.
+For the rays that never reach the camera, the effort of tracing them is wasted. We can only trace rays that are *guaranteed* to reach the camera. The neat trick to do so is looking at the process "light → objects → camera → image" *backwards*.
 
-We trace rays backwards, starting from the camera and passing through the lens and the aperture on its way out into the scene (outside the camera). The two rays, traced from light and traced from camera, will be identical, except for the direction.
+Tracing rays backwards means that the process starts from the camera and then follows rays to pass through the lens and the aperture on its way out into the scene (outside the camera). And that's what ray tracing does. The two rays, traced from the light source and the camera, will be identical, except for the direction.
 
 > More detailed explanation can be found at [here](http://wwwx.cs.unc.edu/~rademach/xroads-RT/RTarticle.html).
 
-In summary, we implement the `Camera` class which applies ray tracing to simulate a real camera, but in a reverse manner.
+In summary, we implement a `Camera` class as a virtual camera, which applies ray tracing to simulate a real camera, but in a reverse manner.
 
 ### Ray tracing in (virtual) Camera
 
 Before digging deeper, we should have the mapping of components between a real camera and a virtual camera.
 
-A real camera needs image sensors onto which the scene is projected and recorded, while in computer graphics, a virtual camera has a view window on which it draw the scene. 
+The component that the scene is projected and recorded onto:
 
-The difference is that, in a real camera, the image sensors are placed *behind* the aperture, while in a virtual camera, the view window is placed in *front* of the aperture (we can think of it's outside the camera) due to the role of a virtual camera is to **cast** rays. So the color of each point on image sensors is caused by light rays that pass through the aperture and reach the image sensors, while in computer graphics each pixel of the final image is caused by simulated light rays that hit the view window on its path outward the object.
+- A real camera uses image sensors to record the *incoming* light rays of the scene.
+- A virtual camera uses a view window to record the *outgoing* light rays from the virtual camera to the scene.
+
+Consequently, the positions they place the component used for recording are different:
+
+- A real camera places the image sensors *behind* the aperture.
+- A virtual camera places the view window in *front* of the aperture (outside the camera).
+
+The view window is placed outside because the effect of aperture is mandatory and the light rays are cast from the camera in the virtual camera scenario.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/comparison-bt-real-n-virtual-camera.png]]
 
-Now we know that the `Camera` class is the core of a ray tracer since it's responsible for sending out rays to the scene. Following is a geometric illustration of what the `Camera` class does for rendering an image:
+Now we know that the `Camera` class is the core of a ray tracer since it's responsible for casting the light rays out to the scene. Following is a geometric illustration of what the `Camera` class does for rendering an image:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/step-by-step-of-rendering.png]]
 
 The involved steps are:
 
-1. Determine the position of the virtual camera, the looking direction, and the size of the view window
-2. Erect a plane based on the parameters in Step 1 between objects in scene and the virtual camera. This is the view window through which the rays pass
-3. Construct rays from the camera to the pixel on the view window
-4. Determine which object each ray intersects and compute the color for that intersection point (reflection and refraction involve)
+1. Determine the position of the virtual camera, the looking direction, and the size of the view window.
+2. Erect a plane based on the parameters in Step 1 between the objects and the virtual camera. This is the view window through which the light rays will pass.
+3. Construct light rays from the camera to the pixels on the view window.
+4. Determine which object each light ray intersects and then compute the color for that intersection point (reflection and refraction involve).
 
 ### Antialiasing
 
-When a real camera takes a photo, you usually see no jaggies along edges. It's because the edge pixels are a blend of colors of some foreground and some background. To remove jaggies in the ray tracer, we average a bunch of samples inside each pixel.
+Antialiasing is an important feature that should be implemented. Without antialiasing, you'll see jaggies along edges of objects. When you use a real camera to take a photo, you usually see no jaggies. It's because the edge pixels are a blend of colors of foreground and background. Thus, to remove jaggies in the image generated by the ray tracer, we average a bunch of colors (samples) inside each pixel.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/samples-in-pixel.png]]
 
-- The constructor of the `Camera` class determines the number of samples inside each pixel
-    - In the case above, 4 samples per pixel
+- The constructor of the `Camera` class determines the number of samples inside each pixel.
     ```cpp
     Camera::Camera(const Point3 &origin, const Point3 &look_at,
                /* some parameters */
@@ -86,7 +91,8 @@ When a real camera takes a photo, you usually see no jaggies along edges. It's b
       // ...
     }
     ```
-- The `Camera` class then averages the colors of these 4 rays and the result of it is the final color of this pixel
+    - In the case of above picture, there're four samples per pixel.
+- The `Camera` class then averages the colors of these four light rays and the result of it is the final color of the pixel.
    ```cpp
    for (uint32_t s = 0; s < m_samples_per_pixel; ++s) {
        auto u = (i + getRandomDouble01()) / (image_width - 1);
@@ -95,7 +101,7 @@ When a real camera takes a photo, you usually see no jaggies along edges. It's b
        pixel_colors[i] += ray.generateRayColor(world, m_max_depth);
    }
    ```
-   - `getRandomDouble01()` is used for generating arbitrary points inside the pixel
+   - `getRandomDouble01()` is used for generating arbitrary points inside the pixel.
 
 The effect of antialiasing:
 
@@ -105,31 +111,36 @@ The effect of antialiasing:
 
 ### Defocus blur
 
-Before talking about defocus blur, let's review some physics, the effect of
+Before talking about defocus blur, let's review some physics through understanding the effect of
 
 - The curvature of the lens
 - The size of the aperture
 
-A converging lens converges the light into a single point. And the curvature affects the position of the point where light rays converge.
+A converging lens converges the light rays into a single point. And the curvature of that lens affects the position of the point where the light rays converge.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/different-curvature-lens-illustration.png]]
 
-Here introduces another terminology - focus distance. It's the distance between the projection point and the plane (where the focus point is) where everything is in perfect focus.
+Here introduces some new terms - focus distance and focus plane. 
 
-The blurriness shows up when a source of light is not at the focus distance which causes the light rays converge at the position behind/in front of the focus point:
+- Focus distance is the distance between the light poitn and the plane (usually the image plane) where the focus point is.
+- Focus plane is the plane where everything will be in perfect focus on the image plane.
+
+When a source of the light is not at the focus plane, the light rays converge at the position behind/in front of the focus point. And that causes the blurriness:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/blurriness-illustration.png]]
 
-As you can see, the light ray converges behind the focus point and consequently affects an area instead of a single point (pixel) of image sensors. The blurriness stems from this behavior.
+As you can see, the light ray converges behind the focus point and consequently affects an area instead of a single point (pixel) of the image plane. The blurriness stems from this behavior.
 
-Besides the curvature of the lens, the size of the aperture also affects the blurriness:
+Besides the curvature of the lens that controls the focus distance, the size of the aperture also affects the blurriness. The smaller the aperture is, the smaller the affected area is:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/effect-of-aperture-size.png]]
 
-The smaller the aperture is, the smaller the affected area is. So, the effect of defocus blur (depth of field, in photography) is an effect of the combination of
+So, the effect of defocus blur (depth of field, in photography) is an effect of the combination of
 
 - The curvature of the lens
 - The size of the aperture
+
+Here are some pictures that show the effect of tuning the curvature of the lens and the size of the aperture.
 
 Focus distance at the bigger sphere with a bigger aperture:
 
@@ -147,13 +158,13 @@ Focus distance at the smaller sphere with a bigger aperture:
 
 ---
 
-To achieve the same effect of defocus blur (depth of field) in the ray tracer, we simulate the functionalities of the aperture and the curvature of the lens.
+To achieve the same effect of defocus blur (depth of field) in the ray tracer, we simulate the functionalities of the aperture and the lens.
 
 #### Aperture
 
-The aperture is the key factor to generate the blurriness. By increasing the size of aperture, we can get more light rays from the other places which blur the pixel.
+The aperture is the key factor to generate the blurriness. By increasing the size of the aperture, we can get more light rays from the other places and they blur the pixel.
 
-To control the size of aperture, we add a new member in the `Camera` class - `m_lens_radius`. When a `Camera` object emits a ray, the radius is used to generate an arbitrary point around the origin of the camera. In this way, we can simulate the effect of taking in more light rays when the radius (aperture) is bigger, as the following picture illustrates:
+To control the size of aperture, we add a new member in the `Camera` class - `m_lens_radius`. When a `Camera` object casts a ray, the radius is used to generate an arbitrary point around the origin of the camera. In this way, we can simulate the effect of taking in more light rays when the radius (aperture) is bigger, as the following picture illustrates:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/effect-of-aperture-in-real-virtual-camera.png]]
 
@@ -168,7 +179,7 @@ To control the size of aperture, we add a new member in the `Camera` class - `m_
       // ...
     }
     ```
-- The aperture takes effect when we try to get a ray emitted by the camera
+- The aperture takes effect when we try to get a light ray cast by the camera
     ```cpp
     Ray Camera::getRay(double u, double v) const {
         const Vector3 &radius_vector =
@@ -187,9 +198,9 @@ To control the size of aperture, we add a new member in the `Camera` class - `m_
 
 #### Curvature of the lens
 
-Curvature of the lens determines the distance between the center of the virtual camera and the plane where everything is in perfect focus. Instead of simulating a real lens, in computer graphics, we take advantage of the thin lens approximation and the way we render images - sending rays outward from a single point.
+Curvature of the lens determines the distance between the center of the virtual camera and the plane where everything is in perfect focus (analogy to focus distance). Instead of simulating a real lens, in computer graphics, we take advantage of the thin lens approximation and the way we render images - casting rays outward from a single point.
 
-Thin lens approximation is an approximation that help us to simulate the real lens without the need of complicated calculations. Thin lens approximation establish a few rules and one of them, the most important one, is that "any ray that pass through the center of the lens will not change its direction". And since the virtual camera sends rays outward from a single point, we can first illustrate the image formation with a real camera which aperture shrinks into a tiny hole:
+Thin lens approximation is an approximation that help us to simulate the real lens without the need of complicated calculations. Thin lens approximation establish a few rules. The most important one of them is that "any ray that pass through the center of the lens will not change its direction". And since the virtual camera casts rays outward from a single point, we can first illustrate the image formation with a real camera which aperture shrinks into a tiny hole:
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/image-formation-in-pinhole-camera.png]]
 
@@ -201,11 +212,11 @@ Now you can see that we don't have to care about the situation inside of the cam
 
 Next, we have to achieve the effect of the curvature of the lens with the help of the aperture. If we want everything is in perfect focus on the plane at the `fd` distance, we need to place the virtual image plane at there.
 
-When the virtual image plane is at the focus plane (the plane where everything is in perfect focus), the rays generated by the arbitrary points around the origin of the camera will have less chance to encounter the different object. And that means the color of the different object won't blur the pixel of some part of the focused object.
+When the virtual image plane is at the focus plane (the plane where everything is in perfect focus), the light rays generated by the arbitrary points around the origin of the camera will have less chances to encounter the different object. And that means the color of the different object won't affect the pixel of some part of the focused object.
 
 [[https://github.com/Naetw/A-simple-ray-tracer/blob/main/images/image-plane-at-focus-plane.png]]
 
-As you can see, rays from different points will still encounter the adjacent parts of the object. And that's what the focus is.
+As you can see, light rays from different points will still encounter the adjacent parts of the focused object. And that's what the focus is.
 
 If we DO NOT place the image plane at the focus plane:
 
